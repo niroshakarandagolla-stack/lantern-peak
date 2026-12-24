@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lantern Peak</title>
+<meta name="claude:search" content="A small side-view night climbing game. Walk, run, jump roots, hide from an elephant and climb chains to reach a mountain shrine before sunrise. Works with keyboard or touch.">
+<style>
+:root{--bg:#dfe6e4;--ink:#10232b;--btn:#fff;--hi:#e6a12b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1c24;--ink:#e8efe9;--btn:#19323d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1c24;--ink:#e8efe9;--btn:#19323d}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,serif}
+main{max-width:720px;margin:auto;padding:12px}
+h1{margin:0 0 6px;font-size:1.5rem}
+canvas{width:100%;display:block;border-radius:6px}
+p{margin:8px 0;min-height:3em}
+div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button{font:inherit;padding:14px 2px;border:1px solid var(--ink);border-radius:6px;background:var(--btn);color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+button:active,button:focus-visible{outline:3px solid var(--hi)}
+</style></head><body><main>
+<h1>Lantern Peak</h1>
+<canvas id="c" width="720" height="400" aria-label="Game view"></canvas>
+<p id="msg" aria-live="polite"></p>
+<div>
+<button data-k="ArrowRight">Walk →</button><button data-k="Shift">Run</button><button data-k="ArrowUp">Jump ↑</button><button data-k="t">Torch T</button>
+<button data-k="a">Left hand A</button><button data-k=" ">Grip Space</button><button data-k="d">Right hand D</button><button data-k="r">Rest R</button>
+</div>
+</main>
+<script>
+const g=document.getElementById('c').getContext('2d'),msg=document.getElementById('msg');
+const held={};let s;
+function reset(){s={h:0,st:100,time:150,torch:true,jump:0,root:90,hand:'',wind:0,ele:0,seen:0,stun:0,state:'start',t:0}}
+reset();
+let ac,cue='';
+function tone(f,d,type='sine',to=f){
+  if(!ac)return;
+  const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);
+  v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d);
+}
+function press(k){
+  held[k]=true;
+  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  if(s.state==='play'){
+    if(k==='ArrowUp'&&!s.jump&&s.h<700)tone(260,.2,'sine',620);
+    if(k==='t')tone(900,.08,'triangle');
+    if((k==='a'||k==='d')&&s.h>=700)tone(k==='a'?520:660,.07,'square');
+  }
+  if(s.state!=='play'){if(k===' '||k==='ArrowRight'){if(s.state!=='start')reset();s.state='play'}return}
+  if(k==='t')s.torch=!s.torch;
+  if(k==='ArrowUp'&&!s.jump&&s.h<700)s.jump=.7;
+  if((k==='a'||k==='d')&&s.h>=700&&!s.stun){
+    if(k!==s.hand&&s.st>2){s.hand=k;s.h+=9;s.st-=3}
+    else s.st-=5;
+  }
+}
+const key=e=>e.key.length>1?e.key:e.key.toLowerCase();
+addEventListener('keydown',e=>{const k=key(e);if(k===' '||k.startsWith('Arrow'))e.preventDefault();if(!e.repeat)press(k)});
+addEventListener('keyup',e=>held[key(e)]=false);
+for(const b of document.querySelectorAll('button')){
+  const k=b.dataset.k;
+  b.onpointerdown=()=>press(k);
+  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>held[k]=false;
+  b.onclick=e=>{if(e.detail===0){press(k);setTimeout(()=>held[k]=false,300)}};
+}
+function update(dt){
+  s.t+=dt;s.time-=dt;s.stun=Math.max(0,s.stun-dt);
+  s.jump=Math.max(0,s.jump-dt);
+  let text='Forest path. Hold Walk. Jump over roots. Rest to get strength back.';
+  const inEle=s.h>=330&&s.h<380&&s.ele>=0;
+  const moving=(held.ArrowRight||held.Shift)&&!s.stun&&s.h<700;
+  if(moving){
+    const run=held.Shift&&s.st>0;
+    const v=s.st<=0?4:run?20:11;
+    s.h+=v*dt;s.st-=(run?7:1.8)*dt;
+    s.root-=v*dt;
+    if(s.root<=0){
+      if(!s.jump){s.stun=s.torch?1:2;s.st-=10}
+      s.root=45+Math.random()*50;
+    }
+  }
+  if(held.r&&!moving)s.st+=14*dt;
+  if(inEle){
+    s.ele+=dt;
+    text='An elephant! Put out the torch (T) and stay still.';
+    if(s.ele>1.5&&(moving||s.torch))s.seen+=dt;
+    if(s.seen>1){s.h=260;s.ele=0;s.seen=0;s.st-=20;s.stun=1}
+    else if(s.ele>6)s.ele=-1;
+  }
+  if(s.h>=500&&s.h<700)text='Rain. The steps are slippery, so running costs more.',held.Shift&&moving&&(s.st-=6*dt);
+  if(s.h>=700){
+    s.wind=(s.t%6)>4.3;
+    text=s.wind?'WIND! Hold Grip (Space) and don’t move your hands.':'Iron chains. Tap A, then D, in turn. Watch for wind.';
+    if(s.wind&&!held[' ']&&!s.stun){s.h=Math.max(700,s.h-60);s.stun=2;s.st-=15}
+    if(!held[' ']&&held.r)text='Rest on the chains, but grip when the wind comes.';
+  }
+  s.st=Math.min(100,Math.max(0,s.st));
+  if(s.h>=1000){s.state='won';text='You reached the shrine before sunrise, with '+Math.ceil(s.time)+' seconds to spare. Press Grip to climb again.'}
+  else if(s.time<=0){s.state='lost';text='The sun rose before you reached the top. Press Grip to try again.'}
+  const now=s.state!=='play'?s.state:s.stun?'stun':inEle?'ele':s.wind?'wind':'';
+  if(now!==cue){
+    cue=now;
+    if(now==='stun')tone(150,.3,'sawtooth',60);
+    if(now==='ele')tone(220,1,'sawtooth',480);
+    if(now==='wind')tone(300,1.5,'triangle',120);
+    if(now==='won')[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.5),i*180));
+    if(now==='lost')tone(330,1,'triangle',110);
+  }
+  if(msg.textContent!==text)msg.textContent=text;
+}
+const box=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+const dot=(c,x,y,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+function draw(){
+  const dawn=1-Math.max(0,s.time)/150,chain=s.h>=700,slope=chain?1.1:.3;
+  const sky=g.createLinearGradient(0,0,0,400);
+  sky.addColorStop(0,'#071521');sky.addColorStop(1,`rgb(${30+200*dawn**3},${55+80*dawn**2},80)`);
+  box(sky,0,0,720,400);
+  for(let i=0;i<40;i++)box(`rgba(255,255,255,${1-dawn})`,i*137%720,i*71%200,2,2);
+  const y=x=>300-(x-250)*slope;
+  for(let i=0;i<12;i++){
+    const x=((i*97-s.h*4)%1164+1164)%1164-100;
+    g.fillStyle='#0d2b27';g.beginPath();g.moveTo(x,y(x)-150);g.lineTo(x+45,y(x)+10);g.lineTo(x-45,y(x)+10);g.fill();
+  }
+  g.fillStyle=chain?'#4b4f55':'#3b3128';g.beginPath();g.moveTo(0,y(0));g.lineTo(720,y(720));g.lineTo(720,400);g.lineTo(0,400);g.fill();
+  if(chain){g.strokeStyle='#b9c0c6';g.lineWidth=5;g.setLineDash([14,6]);g.beginPath();g.moveTo(0,y(0)-35);g.lineTo(720,y(720)-35);g.stroke();g.setLineDash([])}
+  else{const x=250+s.root*5;box('#a9783f',x,y(x)-14,26,14)}
+  if(s.h>=330&&s.h<380&&s.ele>0){
+    const x=720-s.ele*110,b=y(x);
+    dot('#77808a',x,b-70,55);dot('#77808a',x-55,b-90,32);box('#77808a',x-90,b-90,14,75);box('#77808a',x-30,b-40,20,40);box('#77808a',x+15,b-40,20,40);dot('#fff',x-65,b-98,4);
+  }
+  const py=y(250)-(s.jump?Math.sin((.7-s.jump)/.7*Math.PI)*60:0);
+  box('#e8efe9',240,py-42,20,28);dot('#c58c63',250,py-52,11);box('#b4472f',241,py-64,18,7);box('#c58c63',242,py-14,6,14);box('#c58c63',253,py-14,6,14);
+  const lx=s.torch?275:250,ly=py-40,dark=g.createRadialGradient(lx,ly,20,lx,ly,s.torch?270:110);
+  dark.addColorStop(0,'rgba(0,5,10,0)');dark.addColorStop(1,`rgba(0,5,10,${.85*(1-dawn)})`);
+  box(dark,0,0,720,400);
+  if(s.torch){box('#8a5a2b',270,py-42,5,22);dot('#ffb438',272,py-48,7+Math.random()*3)}
+  if(s.h>=500&&s.h<700)for(let i=0;i<70;i++)box('rgba(180,210,230,.6)',(i*113+s.t*90)%720,(i*59+s.t*500)%400,1,14);
+  g.font='18px Georgia';g.fillStyle='#fff';
+  g.fillText('Strength',16,28);box('#ffffff44',100,16,150,12);box('#e6a12b',100,16,s.st*1.5,12);
+  g.fillText(`Height ${Math.min(1000,s.h|0)} / 1000`,300,28);g.fillText(`Sunrise in ${Math.max(0,Math.ceil(s.time))}s`,560,28);
+  if(s.state!=='play'){
+    box('rgba(0,8,14,.75)',0,0,720,400);g.fillStyle='#fff';g.textAlign='center';g.font='32px Georgia';
+    g.fillText(s.state==='won'?'You made it!':s.state==='lost'?'Sunrise came first':'Reach the shrine before sunrise',360,190);
+    g.font='18px Georgia';g.fillText('Press Grip (Space) or Walk to start',360,230);g.textAlign='left';
+  }
+}
+msg.textContent='Climb 1000 steps in one night. Press Grip or Walk to start.';
+let last=0;
+requestAnimationFrame(function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(s.state==='play')update(dt);
+  draw();requestAnimationFrame(loop);
+});
+</script></body></html>
