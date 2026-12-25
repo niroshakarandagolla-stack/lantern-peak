@@ -4,10 +4,12 @@
 <title>Lantern Peak</title>
 <meta name="claude:search" content="A small side-view night climbing game. Walk, run, jump roots, hide from an elephant and climb chains to reach a mountain shrine before sunrise. Works with keyboard or touch.">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala&display=swap');
+p{white-space:pre-line}
 :root{--bg:#dfe6e4;--ink:#10232b;--btn:#fff;--hi:#e6a12b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1c24;--ink:#e8efe9;--btn:#19323d;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0c1c24;--ink:#e8efe9;--btn:#19323d}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,'Noto Sans Sinhala',serif}
 main{max-width:720px;margin:auto;padding:12px}
 h1{margin:0 0 6px;font-size:1.5rem}
 canvas{width:100%;display:block;border-radius:6px}
@@ -20,8 +22,8 @@ button:active,button:focus-visible{outline:3px solid var(--hi)}
 <canvas id="c" width="720" height="400" aria-label="Game view"></canvas>
 <p id="msg" aria-live="polite"></p>
 <div>
-<button data-k="ArrowRight">Walk →</button><button data-k="Shift">Run</button><button data-k="ArrowUp">Jump ↑</button><button data-k="t">Torch T</button>
-<button data-k="a">Left hand A</button><button data-k=" ">Grip Space</button><button data-k="d">Right hand D</button><button data-k="r">Rest R</button>
+<button data-k="ArrowRight">ඇවිදින්න<br>Walk →</button><button data-k="Shift">දුවන්න<br>Run (Shift)</button><button data-k="ArrowUp">පනින්න<br>Jump ↑</button><button data-k="t">පන්දම<br>Torch T</button>
+<button data-k="a">වම් අත<br>Left A</button><button data-k=" ">අල්ලගන්න<br>Grip Space</button><button data-k="d">දකුණු අත<br>Right D</button><button data-k="r">විවේක<br>Rest R</button>
 </div>
 </main>
 <script>
@@ -47,7 +49,7 @@ function press(k){
   }
   if(s.state!=='play'){if(k===' '||k==='ArrowRight'){if(s.state!=='start')reset();s.state='play'}return}
   if(k==='t')s.torch=!s.torch;
-  if(k==='ArrowUp'&&!s.jump&&s.h<700)s.jump=.7;
+  if(k==='ArrowUp'&&!s.jump&&!s.stun&&s.h<700)s.jump=.9;
   if((k==='a'||k==='d')&&s.h>=700&&!s.stun){
     if(k!==s.hand&&s.st>2){s.hand=k;s.h+=9;s.st-=3}
     else s.st-=5;
@@ -62,21 +64,22 @@ for(const b of document.querySelectorAll('button')){
   b.onpointerup=b.onpointerleave=b.onpointercancel=()=>held[k]=false;
   b.onclick=e=>{if(e.detail===0){press(k);setTimeout(()=>held[k]=false,300)}};
 }
+const SI=[['Climb 1000','එක රැයකින් පඩි 1000ක් නගින්න. පටන් ගන්න “අල්ලගන්න” හෝ “ඇවිදින්න” ඔබන්න.'],['Forest','කැලෑ පාර. “ඇවිදින්න” ඔබාගෙන ඉන්න. මුල් උඩින් පනින්න. ශක්තිය ගන්න විවේක ගන්න.'],['An elephant','අලියෙක්! පන්දම නිවා (T) නොසෙල්වී ඉන්න.'],['Rain','වැස්ස. පඩි ලිස්සනවා, දුවන එක වැඩිපුර මහන්සියි.'],['WIND','හුළඟ! “අල්ලගන්න” (Space) ඔබාගෙන අත් නොසොල්වා ඉන්න.'],['Iron','යකඩ දම්වැල්. A සහ D මාරුවෙන් මාරුවට ඔබන්න. හුළඟ ගැන විමසිලිමත් වන්න.'],['Rest on','දම්වැල් උඩ විවේක ගන්න, හැබැයි හුළඟ එද්දී අල්ලගන්න.'],['You reached','ඉර පායන්න කලින් ඔබ මුදුනට ආවා! ආයෙත් නගින්න “අල්ලගන්න” ඔබන්න.'],['The sun','ඔබ මුදුනට යන්න කලින් ඉර පෑයුවා. ආයෙත් උත්සාහ කරන්න “අල්ලගන්න” ඔබන්න.']];
+let shown;
+function say(t){if(t!==shown){shown=t;msg.textContent=t+'\n'+SI.find(a=>t.startsWith(a[0]))[1]}}
 function update(dt){
   s.t+=dt;s.time-=dt;s.stun=Math.max(0,s.stun-dt);
   s.jump=Math.max(0,s.jump-dt);
   let text='Forest path. Hold Walk. Jump over roots. Rest to get strength back.';
   const inEle=s.h>=330&&s.h<380&&s.ele>=0;
-  const moving=(held.ArrowRight||held.Shift)&&!s.stun&&s.h<700;
+  const moving=(held.ArrowRight||held.Shift||s.jump)&&!s.stun&&s.h<700;
   if(moving){
     const run=held.Shift&&s.st>0;
-    const v=s.st<=0?4:run?20:11;
+    const v=s.jump?20:s.st<=0?4:run?20:11;
     s.h+=v*dt;s.st-=(run?7:1.8)*dt;
     s.root-=v*dt;
-    if(s.root<=0){
-      if(!s.jump){s.stun=s.torch?1:2;s.st-=10}
-      s.root=45+Math.random()*50;
-    }
+    if(!s.hit&&!s.jump&&s.root<1&&s.root>-6){s.hit=1;s.stun=s.torch?1:2;s.st-=10}
+    if(s.root<-30){s.root=70+Math.random()*30;s.hit=0}
   }
   if(held.r&&!moving)s.st+=14*dt;
   if(inEle){
@@ -84,7 +87,7 @@ function update(dt){
     text='An elephant! Put out the torch (T) and stay still.';
     if(s.ele>1.5&&(moving||s.torch))s.seen+=dt;
     if(s.seen>1){s.h=260;s.ele=0;s.seen=0;s.st-=20;s.stun=1}
-    else if(s.ele>6)s.ele=-1;
+    else if(s.ele>7.6)s.ele=-1;
   }
   if(s.h>=500&&s.h<700)text='Rain. The steps are slippery, so running costs more.',held.Shift&&moving&&(s.st-=6*dt);
   if(s.h>=700){
@@ -105,7 +108,7 @@ function update(dt){
     if(now==='won')[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.5),i*180));
     if(now==='lost')tone(330,1,'triangle',110);
   }
-  if(msg.textContent!==text)msg.textContent=text;
+  say(text);
 }
 const box=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 const dot=(c,x,y,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
@@ -118,17 +121,36 @@ function draw(){
   const y=x=>300-(x-250)*slope;
   for(let i=0;i<12;i++){
     const x=((i*97-s.h*4)%1164+1164)%1164-100;
-    g.fillStyle='#0d2b27';g.beginPath();g.moveTo(x,y(x)-150);g.lineTo(x+45,y(x)+10);g.lineTo(x-45,y(x)+10);g.fill();
+    const b=y(x);box('#2a1d14',x-4,b-30,8,40);
+    for(let j=0;j<3;j++){const t=b-160+j*38,w=24+j*12;g.fillStyle=['#1d4a3c','#163d33','#0f302a'][j];g.beginPath();g.moveTo(x,t);g.quadraticCurveTo(x+w/3,t+36,x+w,t+55);g.quadraticCurveTo(x,t+44,x-w,t+55);g.quadraticCurveTo(x-w/3,t+36,x,t);g.fill()}
   }
   g.fillStyle=chain?'#4b4f55':'#3b3128';g.beginPath();g.moveTo(0,y(0));g.lineTo(720,y(720));g.lineTo(720,400);g.lineTo(0,400);g.fill();
   if(chain){g.strokeStyle='#b9c0c6';g.lineWidth=5;g.setLineDash([14,6]);g.beginPath();g.moveTo(0,y(0)-35);g.lineTo(720,y(720)-35);g.stroke();g.setLineDash([])}
   else{const x=250+s.root*5;box('#a9783f',x,y(x)-14,26,14)}
   if(s.h>=330&&s.h<380&&s.ele>0){
     const x=720-s.ele*110,b=y(x);
-    dot('#77808a',x,b-70,55);dot('#77808a',x-55,b-90,32);box('#77808a',x-90,b-90,14,75);box('#77808a',x-30,b-40,20,40);box('#77808a',x+15,b-40,20,40);dot('#fff',x-65,b-98,4);
+    const c='#7d8791';
+    const leg=(hip,p,col)=>{const fx=x+hip-Math.sin(p)*18,fy=b-Math.max(0,Math.cos(p))*12;g.strokeStyle=col;g.lineWidth=18;g.lineCap='round';g.beginPath();g.moveTo(x+hip,b-60);g.quadraticCurveTo((x+hip+fx)/2-7,b-30,fx,fy-9);g.stroke();g.lineCap='butt'};
+    const w=s.ele*7;
+    leg(-18,w+Math.PI,'#66707a');leg(38,w+Math.PI*1.5,'#66707a');
+    g.fillStyle=c;g.beginPath();g.ellipse(x+5,b-70,60,44,0,0,7);g.fill();
+    leg(-30,w,c);leg(22,w+Math.PI/2,c);dot(c,x-55,b-92,32);
+    g.lineCap='round';g.strokeStyle=c;g.lineWidth=16;g.beginPath();g.moveTo(x-75,b-90);g.bezierCurveTo(x-110,b-70,x-75,b-30,x-105,b-22);g.stroke();
+    g.strokeStyle='#f3ead2';g.lineWidth=6;g.beginPath();g.moveTo(x-72,b-74);g.quadraticCurveTo(x-88,b-56,x-104,b-64);g.stroke();
+    g.strokeStyle=c;g.lineWidth=4;g.beginPath();g.moveTo(x+62,b-80);g.lineTo(x+78,b-45);g.stroke();g.lineCap='butt';
+    g.fillStyle='#99a2ab';g.beginPath();g.ellipse(x-36,b-86,17,27,-.3,0,7);g.fill();
+    dot('#111',x-66,b-99,4);
   }
-  const py=y(250)-(s.jump?Math.sin((.7-s.jump)/.7*Math.PI)*60:0);
-  box('#e8efe9',240,py-42,20,28);dot('#c58c63',250,py-52,11);box('#b4472f',241,py-64,18,7);box('#c58c63',242,py-14,6,14);box('#c58c63',253,py-14,6,14);
+  const py=y(250)-(s.jump?Math.sin((.9-s.jump)/.9*Math.PI)*70:0);
+  const step=(held.ArrowRight||held.Shift)&&!s.stun&&s.state==='play'?Math.sin(s.t*(held.Shift?16:9))*8:0;
+  const limb=(c,x1,y1,x2,y2,w=6)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.lineCap='butt'};
+  dot('#8d6a45',236,py-36,11);
+  limb('#a9704c',247,py-18,247-step,py-2);limb('#c58c63',253,py-18,253+step,py-2);
+  g.fillStyle='#e8efe9';g.beginPath();g.moveTo(242,py-43);g.lineTo(258,py-43);g.lineTo(261,py-28);g.lineTo(239,py-28);g.fill();
+  box('#2f6f8f',239,py-29,22,15);
+  limb('#c58c63',253,py-38,s.torch?272:258+step,s.torch?py-30:py-22,5);
+  dot('#c58c63',251,py-53,10);dot('#111',256,py-55,2);box('#b4472f',240,py-65,21,7);dot('#b4472f',240,py-60,4);
+  if(s.h>800){const x=250+(1000-s.h)*3,b=y(x);box('#f1e9d6',x-25,b-45,50,45);box('#5a3b25',x-8,b-26,16,26);g.fillStyle='#b4472f';g.beginPath();g.moveTo(x-40,b-42);g.lineTo(x,b-80);g.lineTo(x+40,b-42);g.fill();dot('#ffd36b',x,b-86,7)}
   const lx=s.torch?275:250,ly=py-40,dark=g.createRadialGradient(lx,ly,20,lx,ly,s.torch?270:110);
   dark.addColorStop(0,'rgba(0,5,10,0)');dark.addColorStop(1,`rgba(0,5,10,${.85*(1-dawn)})`);
   box(dark,0,0,720,400);
@@ -140,10 +162,10 @@ function draw(){
   if(s.state!=='play'){
     box('rgba(0,8,14,.75)',0,0,720,400);g.fillStyle='#fff';g.textAlign='center';g.font='32px Georgia';
     g.fillText(s.state==='won'?'You made it!':s.state==='lost'?'Sunrise came first':'Reach the shrine before sunrise',360,190);
-    g.font='18px Georgia';g.fillText('Press Grip (Space) or Walk to start',360,230);g.textAlign='left';
+    g.font='18px Georgia';g.fillText('Press Grip (Space) or Walk to start',360,230);g.fillText('ඉර පායන්න කලින් මුදුනට යන්න',360,265);g.textAlign='left';
   }
 }
-msg.textContent='Climb 1000 steps in one night. Press Grip or Walk to start.';
+say('Climb 1000 steps in one night. Press Grip or Walk to start.');
 let last=0;
 requestAnimationFrame(function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
